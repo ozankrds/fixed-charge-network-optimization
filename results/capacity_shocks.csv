@@ -1,0 +1,9 @@
+scenario,status,objective,cost_delta_pct,fixed_cost,variable_cost,active_arcs,newly_opened_count,closed_count,newly_opened_sample,active_express,active_trunk,avg_hops,transfer_share_pct,hub_share_pct,trunk_pax_km_pct,mean_pax_util_pct,binding_pax_arcs,binding_wt_arcs,degenerate_binding,max_pax_shadow_price,max_wt_shadow_price,solve_time_sec
+Baseline (100% Cap),Optimal,31606.76,0.0,12007.51,19599.25,29,0,0,,23,6,2.044,73.4,62.79,62.07,57.28,1,0,0,20.59,0.0,1.4337
+H2 Shock (-25% Cap),Optimal,32431.67,2.61,12968.1,19463.57,32,10,7,P6->P9_EXP;P8->R2_EXP;P9->P5_EXP;P9->R2_EXP;R2->P3_EXP,26,6,1.992,71.15,55.16,60.01,57.03,1,0,0,2.34,0.0,5.1696
+H2 Shock (-50% Cap),Time limit reached,34476.29,9.08,14393.91,20082.38,35,9,3,H2->H3_TRK;H3->P6_EXP;P7->P8_EXP;P9->R2_EXP;R1->R5_EXP,28,7,2.028,71.37,48.98,54.4,61.75,4,2,0,14.21,3.41,25.4109
+H2 Shock (-75% Cap),Optimal,35692.29,12.93,13188.51,22503.78,32,17,14,H1->H3_TRK;H3->P6_EXP;H3->R5_TRK;H3->R6_TRK;P5->P9_EXP,25,7,2.356,73.4,46.86,53.03,59.95,1,2,1,49.15,0.62,4.0148
+H2 Shutdown (0% Cap),Optimal,35692.29,12.93,13188.51,22503.78,32,17,14,H1->H3_TRK;H3->P6_EXP;H3->R5_TRK;H3->R6_TRK;P5->P9_EXP,25,7,2.356,73.4,46.86,53.03,59.95,1,2,1,49.15,0.62,2.1923
+H1 Shock (-50% Cap),Optimal,31673.5,0.21,12001.26,19672.24,29,3,3,P8->R2_EXP;P9->R3_EXP;R2->P3_EXP,23,6,2.081,76.31,62.79,63.16,60.64,1,2,0,20.59,1.18,1.5349
+H1 Shutdown (0% Cap),Optimal,31881.38,0.87,11689.12,20192.26,28,1,2,H2->R2_EXP,22,6,2.113,73.4,62.79,62.44,61.39,1,1,0,20.59,1.01,2.9263
+H1-H2 Trunk Outage,Optimal,31606.76,0.0,12007.51,19599.25,29,0,0,,23,6,2.044,73.4,62.79,62.07,57.28,1,0,0,20.59,0.0,1.3388

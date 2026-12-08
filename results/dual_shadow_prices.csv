@@ -1,0 +1,12 @@
+regime,arc_id,mode,pax_flow,cap_pax_eff,weight_flow,cap_weight_eff,binding_pax,binding_wt,shadow_price_pax,shadow_price_wt
+Baseline,H2->P5_EXP,express_small,55.0,55.0,1012.5,1150.0,True,False,20.59,0.0
+H2 Shock (-50%),R1->H2_TRK,trunk_high,95.0,95.0,2139.5,2375.0,True,False,14.21,0.0
+H2 Shock (-50%),R3->H2_TRK,trunk_high,95.0,95.0,2246.0,2375.0,True,False,2.34,0.0
+H2 Shock (-50%),R4->H2_TRK,trunk_high,95.0,95.0,1969.5,2375.0,True,False,10.51,0.0
+H2 Shock (-50%),H2->R4_TRK,trunk_high,95.0,95.0,2243.2,2375.0,True,False,9.17,0.0
+H2 Shock (-50%),P6->R3_EXP,express_small,54.08,55.0,1150.0,1150.0,False,True,0.0,0.952
+H2 Shock (-50%),H2->P9_EXP,express_small,27.12,27.5,575.0,575.0,False,True,0.0,3.409
+Heavy Baggage (1.45x),H2->R6_TRK,trunk_high,155.51,190.0,4750.0,4750.0,False,True,0.0,0.509
+Heavy Baggage (1.45x),R5->R1_EXP,express_small,31.72,55.0,1150.0,1150.0,False,True,0.0,1.072
+Heavy Baggage (1.45x),P6->R3_EXP,express_small,39.8,55.0,1150.0,1150.0,False,True,0.0,0.825
+Heavy Baggage (1.45x),P9->P3_EXP,express_small,32.3,55.0,1150.0,1150.0,False,True,0.0,0.737

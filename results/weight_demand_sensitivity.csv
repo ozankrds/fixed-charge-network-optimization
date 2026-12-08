@@ -1,0 +1,14 @@
+sweep_type,multiplier,status,objective,active_arcs,active_express,active_trunk,mean_pax_util_pct,mean_wt_util_pct,binding_pax_arcs,binding_wt_arcs,max_pax_shadow,max_wt_shadow,degenerate_binding
+weight_mult,0.6,Optimal,31520.5,28,22,6,60.6,37.2,3,0,20.59,0.0,1
+weight_mult,0.8,Optimal,31606.76,29,23,6,57.28,46.63,1,0,20.59,0.0,0
+weight_mult,1.0,Optimal,31606.76,29,23,6,57.28,58.28,1,0,20.59,0.0,0
+weight_mult,1.15,Optimal,32094.99,29,21,8,52.62,60.76,0,3,0.0,0.94,0
+weight_mult,1.3,Optimal,32793.75,31,24,7,52.27,69.46,0,3,0.0,1.2,0
+weight_mult,1.45,Time limit reached,33417.69,33,25,8,46.95,68.9,0,4,0.0,1.07,0
+weight_mult,1.6,Time limit reached,34091.35,35,27,8,44.73,72.17,0,6,0.0,1.93,0
+demand_mult,0.7,Optimal,25174.82,24,18,6,53.32,54.78,1,0,20.59,0.0,0
+demand_mult,0.85,Optimal,28543.86,28,22,6,51.75,52.82,0,0,0.0,0.0,0
+demand_mult,1.0,Optimal,31606.76,29,23,6,57.28,58.28,1,0,20.59,0.0,0
+demand_mult,1.15,Optimal,35061.98,29,21,8,60.2,60.47,0,2,0.0,1.07,0
+demand_mult,1.3,Optimal,38945.66,33,26,7,63.37,63.91,2,1,10.55,1.55,0
+demand_mult,1.45,Optimal,42460.29,35,27,8,64.45,64.99,3,2,28.59,1.06,1

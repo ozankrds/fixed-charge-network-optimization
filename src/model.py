@@ -37,6 +37,9 @@ class ModelConfig:
     presolve: str = "on"
     time_limit: float = 120.0
     mip_rel_gap: float = 1e-4
+    threads: int = 1
+    warm_start_y: Optional[Dict[str, float]] = None
+    warm_start_x: Optional[Dict[Tuple[str, str], float]] = None
 
 
 @dataclass
@@ -206,7 +209,7 @@ def solve_mc_fcnf(
     h.setOptionValue("time_limit", cfg.time_limit)
     h.setOptionValue("mip_rel_gap", cfg.mip_rel_gap)
     h.setOptionValue("random_seed", inst.seed)
-    h.setOptionValue("threads", 1)
+    h.setOptionValue("threads", cfg.threads)
 
     arcs = inst.arcs
     comms = inst.commodities
@@ -303,7 +306,22 @@ def solve_mc_fcnf(
                 h.addConstr(x_vars[(a.arc_id, c.commodity_id)] - d_eff * y_a <= 0.0)
                 num_constrs += 1
 
-    h.minimize(total_obj)
+    h.setObjective(total_obj, highspy.ObjSense.kMinimize)
+    if cfg.warm_start_y is not None and not cfg.relax_binary:
+        ws_indices = []
+        ws_values = []
+        for aid, var in y_vars.items():
+            if aid in cfg.warm_start_y:
+                ws_indices.append(var.index)
+                ws_values.append(float(round(cfg.warm_start_y[aid])))
+        if cfg.warm_start_x is not None:
+            for key, var in x_vars.items():
+                if key in cfg.warm_start_x:
+                    ws_indices.append(var.index)
+                    ws_values.append(float(cfg.warm_start_x[key]))
+        if ws_indices:
+            h.setSolution(len(ws_indices), ws_indices, ws_values)
+    h.run()
     solve_time = time.perf_counter() - t0
 
     status_str = h.modelStatusToString(h.getModelStatus())
