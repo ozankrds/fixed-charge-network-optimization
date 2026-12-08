@@ -1,0 +1,7 @@
+num_nodes,num_arcs,num_commodities,strong_vars,strong_constrs,strong_obj,strong_lp_bound,strong_integrality_gap_pct,strong_time_sec,strong_bb_nodes,strong_status,weak_obj,weak_lp_bound,weak_integrality_gap_pct,weak_time_sec,weak_bb_nodes,weak_status,weak_mip_gap_pct
+10,82,18,1558,1820,27992.87,27805.2,0.67,1.8177,1,Optimal,27992.87,21132.55,24.51,0.9837,1,Optimal,0.0
+14,122,20,2562,2964,35705.31,34570.2,3.18,5.1064,1,Optimal,35705.31,26635.64,25.4,4.7857,5,Optimal,0.01
+18,162,26,4374,5004,31606.76,31537.76,0.22,0.7693,1,Optimal,31606.76,23889.92,24.42,0.7615,1,Optimal,0.0
+22,196,32,6468,7368,49276.21,48449.23,1.68,10.292,1,Optimal,49276.21,36081.64,26.78,6.8748,1,Optimal,0.0
+26,238,38,9282,10508,52983.58,51678.81,2.46,45.5743,57,Time limit reached,52822.01,38752.5,26.64,45.9438,251,Time limit reached,0.59
+30,278,44,12510,14108,64078.38,59595.33,7.0,47.8373,2,Time limit reached,61105.83,44387.84,27.36,46.9468,79,Time limit reached,1.23

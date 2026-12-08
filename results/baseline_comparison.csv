@@ -1,0 +1,8 @@
+method,status,objective,fixed_cost,variable_cost,gap_vs_milp_pct,solve_time_sec,mip_node_count,active_arcs,active_express,active_trunk,avg_hops,transfer_share_pct,hub_share_pct,trunk_pax_km_pct,mean_pax_util_pct
+"MILP (Strong Cuts, Continuous Flow)",Optimal,31606.76,12007.51,19599.25,0.0,0.7182,1,29,23,6,2.044,73.4,62.79,62.07,57.28
+"MILP (Strong Cuts, Integer Flow)",Optimal,31606.76,12007.51,19599.25,0.0,9.1714,1,29,23,6,2.044,73.4,62.79,62.07,57.28
+MILP (Weak Big-M),Optimal,31606.76,12007.51,19599.25,0.0,1.3572,1,29,23,6,2.044,73.4,62.79,62.07,57.28
+LP Relaxation (Strong Cuts),Optimal,31537.76,11729.87,19807.89,-0.22,0.6441,-1,36,28,8,2.082,74.77,62.67,62.4,47.05
+LP Relaxation (Weak Big-M),Optimal,23889.92,7607.32,16282.6,-24.42,0.2614,-1,37,11,26,2.262,86.05,67.44,83.34,32.64
+Amortized Greedy (Fixed-Cost Aware),Feasible,38788.07,12355.78,26432.29,22.72,0.0137,0,42,41,1,2.048,69.33,45.95,2.73,59.71
+Naive Shortest-Path (Var-Cost Only),Feasible,45999.47,29858.34,16141.13,45.54,0.0122,0,39,7,32,2.528,90.55,75.88,91.1,29.17
