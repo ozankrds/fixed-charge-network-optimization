@@ -1,0 +1,329 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{balance}
+
+\begin{document}
+
+\title{Strategic Fixed-Charge Intermodal Network Flow and Dual-Capacity Optimization: Formulation Tightness, Regime Shifts, and Disruption Resilience}
+
+\author{
+\IEEEauthorblockN{Ozan Karada\c{s}}
+\IEEEauthorblockA{Department of Computer Engineering\\
+Term Project --- Optimization Methods\\
+Email: zpt.ozan@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Strategic passenger transportation planning requires deciding both which scheduled services to operate and how to route origin--destination (O--D) passenger flows at minimum total system cost. Unlike classical minimum-cost network flow problems that consider only linear variable expenses, launching a vehicle or corridor service incurs substantial fixed dispatch charges, shifting the problem from tractable Linear Programming (LP) into the NP-hard Mixed-Integer Linear Programming (MILP) class. This paper formulates and solves a Multi-Commodity Capacitated Fixed-Charge Network Flow (MC-FCNF) problem on a three-tier synthetic intermodal network featuring 18 nodes, 162 directed dual-mode arcs (\emph{express-small} and \emph{trunk-high}), 26 O--D commodities, and simultaneous passenger-count and baggage/cargo weight capacities. To overcome weak Big-$M$ relaxations, we incorporate disaggregated strong linking cuts that tighten the root LP integrality gap by more than 100$\times$---from 24.42\% down to 0.22\%---and solve the resulting MILP via Branch-and-Bound using HiGHS. On the baseline 18-node instance, exact optimization achieves a total cost of 31,606.76 in 0.72~s, reducing cost by 18.5\% against an amortized fixed-cost greedy heuristic and 31.3\% against a naive variable-cost shortest-path baseline. Furthermore, parametric sensitivity experiments reveal consolidation regime shifts across fixed-cost multipliers $\alpha \in [0.10, 4.00]$, asymmetric hub-disruption penalties (+12.93\% under central hub shutdown vs.\ +0.87\% under peripheral hub shutdown), and post-optimal dual shadow-price transitions from seat-constrained to weight-constrained bottlenecks.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Fixed-charge network flow, mixed-integer linear programming, multi-commodity network design, branch-and-bound, dual shadow prices, intermodal transportation.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Strategic transit and intermodal network planning sits upstream of operational ticket sales and real-time vehicle dispatching. Given a forecasted deterministic passenger demand matrix for an upcoming planning horizon (such as a weekly schedule), planners must simultaneously select which physical corridors and vehicle classes to activate and how to route passenger groups---either directly or via intermediate transfer hubs---to minimize total system expenditure.
+
+Classical Minimum-Cost Flow (MCF) formulations model only variable per-passenger operating costs and belong to the polynomial-time Linear Programming (LP) class \cite{ahuja1993network}. However, real-world transportation carriers incur significant \emph{fixed setup charges} whenever a scheduled departure is initiated (crew allocation, terminal gate fees, and baseline energy expenditure). Introducing binary open/close decisions $y_a \in \{0,1\}$ together with logical capacity-linking constraints forces the optimizer to trade fixed dispatch costs against routing economies: rather than launching a dedicated line for a handful of passengers, the model can consolidate flows onto high-capacity trunk corridors through transfer hubs. This structural coupling transforms the problem into the NP-hard Mixed-Integer Linear Programming (MILP) class \cite{magnanti1984network,nemhauser1988integer}.
+
+In addition to fixed charges, practical intermodal corridors face \emph{multiple simultaneous capacity limits}. A vehicle cannot carry passengers beyond its seating capacity, nor can total accompanied luggage and parcel weight exceed payload limits. Depending on passenger baggage profiles, either constraint can become the binding bottleneck and induce nontrivial dual prices and primal/dual degeneracy.
+
+This work addresses these challenges with four concrete contributions:
+\begin{enumerate}
+    \item \textbf{Multi-Commodity Dual-Capacity MILP Formulation:} We model a three-tier intermodal network with parallel service modes (\emph{express-small} vs.\ \emph{trunk-high}), flow conservation across 26 O--D pairs, and coupled passenger-count and baggage-weight capacities.
+    \item \textbf{Tight Polyhedral Relaxation and Verification:} We quantify the impact of disaggregated strong linking cuts ($x_a^k \le d_k y_a$), showing a reduction in root LP integrality gap from 24.42\% to 0.22\%, and cross-verify solutions across HiGHS native and PuLP interfaces as well as continuous vs.\ integer flow variants.
+    \item \textbf{Baseline and Scalability Benchmarking:} We evaluate exact Branch-and-Bound against constructive heuristics (Naive Shortest-Path and Fixed-Cost-Aware Amortized Greedy) and characterize NP-hard runtime growth up to 30-node networks (12,510 variables).
+    \item \textbf{What-If Sensitivity and Post-Optimal Dual Analysis:} Using fixed-$y^*$ LP dual extraction, we diagnose capacity-shock rerouting, fixed-cost consolidation phase transitions, and passenger-to-weight bottleneck switching.
+\end{enumerate}
+
+All code, datasets, experiments, and figures are fully reproducible and maintained in an open repository.\footnote{Code repository: \url{https://github.com/ozankrds/fixed-charge-network-optimization}}
+
+\section{Related Work}
+
+Fixed-Charge Network Flow (FCNF) and Multicommodity Capacitated Network Design (MCND) models form a foundational pillar of transportation and telecommunications optimization. Magnanti and Wong \cite{magnanti1984network} established the unifying MILP taxonomy for strategic transportation design, highlighting why weak capacity-forcing constraints yield poor LP lower bounds and motivating valid inequalities and Benders decomposition. Crainic \cite{crainic2000service} surveyed tactical service network design in freight and multimodal systems, emphasizing the trade-off between direct point-to-point routes and hub-and-spoke consolidation.
+
+From a polyhedral and algorithmic perspective, Gendron et al.\ \cite{gendron1999multicommodity} analyzed multicommodity capacitated design formulations, demonstrating that strong disaggregated inequalities dramatically tighten the LP relaxation at the expense of adding $O(|A|\cdot|K|)$ constraints. Ortega and Wolsey \cite{ortega2003branch} developed branch-and-cut techniques for single-commodity fixed-charge flow, while Chouman et al.\ \cite{chouman2017commodity} systematically combined strong linking, cover, minimum-cardinality, flow-cover, and flow-pack inequalities for multicommodity networks. For large-scale instances where exact Branch-and-Bound hits time limits, Hewitt et al.\ \cite{hewitt2010combining} introduced matheuristics coupling MIP neighborhood search with path-based LP bounds. On the solver engineering side, Huangfu and Hall \cite{huangfu2018parallelizing} introduced parallel dual revised simplex advances powering the open-source HiGHS MILP solver used in this study.
+
+Building upon this literature, our work bridges theoretical formulation tightness with an interpretable engineering evaluation of dual capacities, hub centrality asymmetry, and shadow-price degeneracy on an open, reproducible testbed.
+
+\section{Problem Formulation}
+
+\subsection{Sets, Indices, and Parameters}
+Let $G = (V, A)$ be a directed multigraph representing a three-tier intermodal transportation network. The node set $V$ is partitioned into central hubs $V_H$, regional centers $V_R$, and peripheral terminals $V_P$. Each directed arc $a = (u, v, m) \in A$ connects node $u \in V$ to node $v \in V$ using service mode $m \in \{\text{EXP}, \text{TRK}\}$, corresponding to low-capacity flexible \emph{express-small} services and high-capacity \emph{trunk-high} backbone services, respectively. Let $\delta^+(i)$ and $\delta^-(i)$ denote the outgoing and incoming arc sets of node $i \in V$.
+
+Let $K$ denote the set of O--D passenger commodities. Each commodity $k \in K$ is characterized by origin $o_k \in V$, destination $t_k \in V$, deterministic forecasted demand $d_k > 0$ (passengers), and average baggage/cargo weight per passenger $w_k > 0$ (kg/pax). Each arc $a \in A$ has:
+\begin{itemize}
+    \item $f_a > 0$: fixed dispatch/setup cost if service $a$ is activated;
+    \item $c_a > 0$: variable operating cost per passenger carried on arc $a$;
+    \item $u_a^{\text{pax}} > 0$: maximum passenger seating capacity on arc $a$;
+    \item $u_a^{\text{kg}} > 0$: maximum baggage/cargo payload capacity (kg) on arc $a$.
+\end{itemize}
+To conduct parametric sensitivity analysis, let $\alpha > 0$ scale fixed costs ($f_a' = \alpha f_a$), $\delta > 0$ scale demand ($d_k' = \delta d_k$), $\gamma > 0$ scale baggage weight ($w_k' = \gamma w_k$), and $s_a \in [0, 1]$ represent arc capacity availability under disruption shocks ($u_a^{\text{pax,eff}} = s_a u_a^{\text{pax}}$, $u_a^{\text{kg,eff}} = s_a u_a^{\text{kg}}$).
+
+\subsection{Decision Variables}
+We define two sets of decision variables:
+\begin{align}
+    y_a &\in \{0, 1\}, && \forall a \in A \quad \text{(1 if arc } a \text{ is activated, 0 otherwise)}, \\
+    x_a^k &\ge 0, && \forall a \in A,\; \forall k \in K \quad \text{(flow of commodity } k \text{ on } a\text{)}.
+\end{align}
+
+\subsection{Objective Function and Constraints}
+The Multi-Commodity Capacitated Fixed-Charge Network Flow (MC-FCNF) problem minimizes total fixed setup and variable passenger routing costs:
+\begin{equation}
+    \min_{x, y} \quad Z = \sum_{a \in A} \alpha f_a y_a + \sum_{a \in A} \sum_{k \in K} c_a x_a^k
+\end{equation}
+subject to:
+
+\noindent\textbf{1) Multi-Commodity Flow Conservation:}
+\begin{equation}
+    \sum_{a \in \delta^+(i)} x_a^k - \sum_{a \in \delta^-(i)} x_a^k = b_i^k, \quad \forall i \in V,\; \forall k \in K,
+\end{equation}
+where $b_i^k = d_k'$ if $i = o_k$, $b_i^k = -d_k'$ if $i = t_k$, and $b_i^k = 0$ at intermediate transfer nodes.
+
+\noindent\textbf{2) Coupled Dual-Capacity Logical Constraints:}
+\begin{align}
+    \sum_{k \in K} x_a^k &\le u_a^{\text{pax,eff}} \, y_a, && \forall a \in A, \label{eq:pax_cap}\\
+    \sum_{k \in K} w_k' \, x_a^k &\le u_a^{\text{kg,eff}} \, y_a, && \forall a \in A. \label{eq:wt_cap}
+\end{align}
+If service $a$ is cancelled ($y_a = 0$), both \eqref{eq:pax_cap} and \eqref{eq:wt_cap} force all commodity flows $x_a^k$ on arc $a$ to zero.
+
+\noindent\textbf{3) Disaggregated Strong Linking Cuts:}
+\begin{equation}
+    x_a^k \le d_k' \, y_a, \quad \forall a \in A,\; \forall k \in K. \label{eq:strong_cut}
+\end{equation}
+Although redundant for binary $y_a \in \{0,1\}$ (since $x_a^k \le d_k'$ at optimality in acyclic paths and $x_a^k = 0$ when $y_a = 0$), inequalities \eqref{eq:strong_cut} substantially tighten the continuous LP relaxation $y_a \in [0,1]$ whenever $d_k' < u_a^{\text{pax,eff}}$ \cite{gendron1999multicommodity}.
+
+\noindent\textbf{4) Variable Domains:}
+\begin{align}
+    y_a &\in \{0, 1\} \;\; (\text{or } [0,1] \text{ in LP relaxation}), && \forall a \in A, \\
+    0 &\le x_a^k \le \min(u_a^{\text{pax,eff}}, d_k'), && \forall a \in A,\; \forall k \in K.
+\end{align}
+
+\subsection{Problem Complexity Class}
+Even with single-commodity uncapacitated fixed charges, FCNF reduces from Steiner Tree and Set Cover and is strongly NP-hard \cite{magnanti1984network,ortega2003branch}. Our formulation belongs to the \textbf{NP-hard Mixed-Integer Linear Programming (MILP)} class due to the binary variables $y_a$ and coupled Big-$M$/capacity constraints. Unlike pure LP minimum-cost flow, whose constraint matrix is totally unimodular in the single-commodity case, MC-FCNF exhibits non-integral extreme points in its LP relaxation and requires enumerative global optimization.
+
+\section{Method}
+
+\subsection{Branch-and-Bound with Strong Polyhedral Cuts}
+Because the objective and constraints are linear once $y$ is fixed, Branch-and-Bound (B\&B) combined with dual revised simplex LP subproblem solves and MIP cutting planes is the canonical exact methodology for medium-scale MC-FCNF \cite{nemhauser1988integer,huangfu2018parallelizing}. In the weak Big-$M$ formulation without \eqref{eq:strong_cut}, a single commodity with $d_k' = 20$ traveling on a trunk arc of capacity $u_a^{\text{pax}} = 190$ can satisfy \eqref{eq:pax_cap} in the LP relaxation by setting $y_a = 20/190 \approx 0.105$, paying barely one-tenth of the fixed cost. Adding the disaggregated cuts \eqref{eq:strong_cut} forces $y_a \ge \max_k (x_a^k / d_k')$, raising $y_a$ toward $1$ when any commodity uses the arc intensely and shrinking the root LP integrality gap:
+\begin{equation}
+    \text{Gap}_{\text{LP}} = \frac{Z_{\text{MILP}}^* - Z_{\text{LP}}^*}{Z_{\text{MILP}}^*} \times 100\%.
+\end{equation}
+
+We implement both the weak and strong formulations in Python using HiGHS (\texttt{highspy}) and verify consistency against a reference PuLP model. We also compare continuous flow variables ($x_a^k \ge 0$) against explicit integer flow variables ($x_a^k \in \mathbb{Z}_{\ge 0}$) to measure the computational price of enforcing passenger-level integrality.
+
+\subsection{Constructive Heuristic Baselines}
+To benchmark the value of global fixed-charge optimization, we implement two deterministic sequential routing heuristics (sorting commodities from largest to smallest demand):
+\begin{enumerate}
+    \item \textbf{Naive Shortest-Path Baseline (Variable-Cost Only):} Routes each commodity iteratively along minimum variable-cost augmenting paths ($c_a$) subject to residual passenger and weight capacities, ignoring $f_a$ during route selection and charging $f_a$ post-hoc for every arc carrying nonzero flow. This mimics classical MCF dispatching blind to setup costs.
+    \item \textbf{Amortized Greedy Baseline (Fixed-Cost Aware):} Charges the marginal cost $c_a + f_a / \min(d_{\text{rem}}, \text{avail}_a)$ when traversing a currently closed arc, and $c_a$ once the arc is already open, capturing myopic setup-cost awareness without global coordination.
+\end{enumerate}
+
+\subsection{Post-Optimal Fixed-$y^*$ Dual and Degeneracy Analyzer}
+MILP solvers do not expose meaningful dual variables directly because discrete branching cuts and integrality constraints are non-convex. To analyze capacity bottlenecks and shadow prices rigorously, we fix the binary design vector to its optimal MILP solution $y = y^*$, restrict flow to active arcs ($A^* = \{a \in A : y_a^* = 1\}$), and solve the resulting continuous multicommodity LP with presolve disabled:
+\begin{equation}
+    \min_{x \ge 0} \sum_{a \in A^*} \sum_{k \in K} c_a x_a^k \quad \text{s.t. flow conservation, } \eqref{eq:pax_cap}, \eqref{eq:wt_cap}.
+\end{equation}
+From the dual vector $\lambda$, the shadow price $\pi_a^{\text{pax}} = -\lambda_a^{\text{pax}} \ge 0$ measures the exact marginal variable-cost saving per additional passenger seat on active arc $a$, while $\pi_a^{\text{kg}} = -\lambda_a^{\text{kg}} \ge 0$ measures the saving per additional kilogram of payload capacity. We also flag binding constraints with zero shadow price (slack $< 10^{-5}$, $\pi_a < 10^{-6}$) as dual-degenerate bottlenecks.
+
+\subsection{Sequential Warm-Start Continuation}
+For high fixed-cost multipliers ($\alpha \ge 2.0$), B\&B symmetry across alternative consolidations slows dual-bound closure. Exploiting the property that $Z^*(\alpha) = \min_{(x,y)} (\alpha F(y) + V(x))$ is concave and monotonically non-decreasing in $\alpha$, we warm-start HiGHS at each $\alpha_t$ with the incumbent $(y^*, x^*)$ from $\alpha_{t-1}$ via \texttt{setSolution}, guaranteeing valid monotone primal upper bounds within a bounded solver budget.
+
+\section{Experimental Setup}
+
+\subsection{Synthetic Three-Tier Intermodal Network}
+We construct a deterministic, seeded generator (\texttt{seed=42}) producing a hierarchical directed multigraph. The canonical test instance comprises $|V| = 18$ abstract terminals over a $100 \times 70$ spatial coordinate plane:
+\begin{itemize}
+    \item \textbf{3 Central Hubs ($V_H = \{\text{H1, H2, H3}\}$):} Positioned along the central spine, interconnected as a complete bidirectional backbone clique.
+    \item \textbf{6 Regional Centers ($V_R = \{\text{R1}\dots\text{R6}\}$):} Paired around each hub with dual-mode feeders to their home hub, secondary links to the nearest adjacent hub, and regional bypass corridors.
+    \item \textbf{9 Peripheral Terminals ($V_P = \{\text{P1}\dots\text{P9}\}$):} Connected to their two nearest regional centers, their closest hub via \emph{express-small} direct bypasses, and their nearest peripheral neighbor.
+\end{itemize}
+This topology yields $|A| = 162$ directed arcs and ensures that removing any single hub leaves the remaining 17-node graph strongly connected.
+
+\subsection{Mode Economics and Multi-Commodity Demands}
+Given Euclidean corridor distance $d_{uv}$, service modes exhibit explicit economies of scale:
+\begin{itemize}
+    \item \textbf{Express-Small (\texttt{EXP}):} $u^{\text{pax}} = 55$ pax, $u^{\text{kg}} = 1150$ kg, $f_a = 180 + 4.2\, d_{uv}$, $c_a = 6.5 + 0.52\, d_{uv}$.
+    \item \textbf{Trunk-High (\texttt{TRK}):} $u^{\text{pax}} = 190$ pax, $u^{\text{kg}} = 4750$ kg, $f_a = 680 + 9.5\, d_{uv}$, $c_a = 3.0 + 0.24\, d_{uv}$ (scaled by $1.15\times$ capacity on hub-to-hub backbone links).
+\end{itemize}
+Notice that \texttt{TRK} carries $3.45\times$ more seats and $4.13\times$ more payload weight than \texttt{EXP} at roughly half the variable cost per passenger, but requires roughly $2.5$--$3.8\times$ higher fixed dispatch cost. Furthermore, the weight-to-passenger ratio is tighter on \texttt{EXP} ($20.9$ kg/pax) than on \texttt{TRK} ($25.0$ kg/pax). We generate $|K| = 26$ O--D commodities (75\% cross-hub-group) with demands $d_k \in [14, 42]$ (total demand $688$ passengers) and baggage weights $w_k \in [16.0, 28.0]$ kg/pax.
+
+\subsection{Hardware, Software, and Solver Configuration}
+All experiments were executed on a Windows 11 AMD64 workstation (12 logical CPU cores, 31.7~GB RAM) using Python 3.13.5, HiGHS 1.16.1 (\texttt{highspy}), PuLP 4.3.1, NetworkX 3.7, and Pandas 3.0.6. To ensure bit-exact determinism, HiGHS runs single-threaded (\texttt{threads=1}, \texttt{random\_seed=42}) with relative MIP gap tolerance $10^{-4}$ ($5 \times 10^{-4}$ for multi-point sensitivity sweeps) and time limits of 45~s for scalability benchmarks and 25~s per sensitivity point.
+
+\section{Results and Discussion}
+
+\subsection{Baseline Comparison and Formulation Tightness}
+Table~\ref{tab:baselines} summarizes the 18-node comparison across exact MILP variants, LP relaxations, and constructive heuristics, visualized in Fig.~\ref{fig:scalability}(a).
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Baseline and Formulation Comparison on the Canonical 18-Node Network (26 Commodities, 688 Pax)}
+\label{tab:baselines}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Method & Objective & Fixed Cost & Var.\ Cost & Gap vs.\ Opt & Time (s) & Active Arcs (EXP/TRK) & Avg.\ Hops & Load Fac.\ (\%) \\
+\midrule
+LP Relaxation (Weak Big-$M$) & 23,889.92 & 7,607.32 & 16,282.60 & $-24.42\%$ & 0.261 & 37 (11 / 26) & 2.262 & 32.64 \\
+LP Relaxation (Strong Cuts) & 31,537.76 & 11,729.87 & 19,807.89 & $-0.22\%$ & 0.644 & 36 (28 / 8) & 2.082 & 47.05 \\
+\textbf{MILP (Strong, Cont.\ Flow)} & \textbf{31,606.76} & \textbf{12,007.51} & \textbf{19,599.25} & \textbf{0.00\%} & \textbf{0.718} & \textbf{29 (23 / 6)} & \textbf{2.044} & \textbf{57.28} \\
+MILP (Strong, Integer Flow) & 31,606.76 & 12,007.51 & 19,599.25 & 0.00\% & 9.171 & 29 (23 / 6) & 2.044 & 57.28 \\
+MILP (Weak Big-$M$) & 31,606.76 & 12,007.51 & 19,599.25 & 0.00\% & 1.357 & 29 (23 / 6) & 2.044 & 57.28 \\
+Amortized Greedy Heuristic & 38,788.07 & 12,355.78 & 26,432.29 & $+22.72\%$ & 0.014 & 42 (41 / 1) & 2.048 & 59.71 \\
+Naive Shortest-Path Baseline & 45,999.47 & 29,858.34 & 16,141.13 & $+45.54\%$ & 0.012 & 39 (7 / 32) & 2.528 & 29.17 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Three key methodological findings emerge from Table~\ref{tab:baselines}:
+\begin{enumerate}
+    \item \textbf{Disaggregated Cuts Tightening:} Removing cuts \eqref{eq:strong_cut} collapses the root LP lower bound to 23,889.92 ($-24.42\%$ integrality gap), whereas strong cuts raise the LP bound to 31,537.76 ($-0.22\%$ gap)---over a $100\times$ reduction in relaxation gap---allowing HiGHS to prove global optimality at the root node (1 B\&B node) in 0.72~s.
+    \item \textbf{Continuous vs.\ Integer Flows:} Enforcing integer passenger flows $x_a^k \in \mathbb{Z}_{\ge 0}$ yields the \emph{exact same} optimal objective (31,606.76) as continuous flows, but increases runtime by $12.8\times$ (9.17~s vs.\ 0.72~s) because the underlying demand and capacity data are integer and the strong-cut LP naturally induces integral flows on most links.
+    \item \textbf{Failure Modes of Myopic Heuristics:} The Naive Shortest-Path baseline incurs 45.54\% higher cost (45,999.47) because it greedily selects 32 low-variable-cost \texttt{TRK} arcs, inflating fixed setup costs to 29,858.34 at just 29.17\% average utilization. Conversely, Amortized Greedy avoids trunk setup fees and opens 41 \texttt{EXP} arcs (only 1 \texttt{TRK} arc, 2.73\% trunk pax-km), driving variable costs to 26,432.29 and finishing 22.72\% above optimum. Exact MILP balances both effects, saving 18.5\% over Amortized Greedy and 31.3\% over Naive Shortest-Path.
+\end{enumerate}
+
+\subsection{NP-Hard Scalability and Relaxation Trade-Offs}
+To examine computational limits, Table~\ref{tab:scalability} and Fig.~\ref{fig:scalability}(b) compare Strong and Weak MILP formulations from $|V|=10$ up to $|V|=30$ under a 45~s timeout.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Branch-and-Bound Scalability Across Network Sizes (45~s Cap)}
+\label{tab:scalability}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$|V|$ & $|A|$ & $|K|$ & \multicolumn{2}{c}{Strong Cuts MILP} & \multicolumn{2}{c}{Weak Big-$M$ MILP} \\
+\cmidrule(lr){4-5} \cmidrule(lr){6-7}
+ & & & Time (s) & LP Gap (\%) & Time (s) & LP Gap (\%) \\
+\midrule
+10 & 82 & 18 & 1.82 & 0.67 & 0.98 & 24.51 \\
+14 & 122 & 20 & 5.11 & 3.18 & 4.79 & 25.40 \\
+18 & 162 & 26 & 0.77 & 0.22 & 0.76 & 24.42 \\
+22 & 196 & 32 & 10.29 & 1.68 & 6.87 & 26.78 \\
+26 & 238 & 38 & $45.57^*$ & 2.46 & $45.94^*$ & 26.64 \\
+30 & 278 & 44 & $47.84^*$ & 7.00 & $46.95^*$ & 27.36 \\
+\bottomrule
+\multicolumn{7}{l}{\footnotesize $^*$Solver reached the 45~s time limit before closing the MIP optimality gap.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig4_method_and_scalability.pdf}
+\caption{(a) Comparison of LP relaxations, exact MILP, and constructive heuristics on the 18-node network. (b) Solve time (log scale) and root LP integrality gap across network sizes $|V| \in [10, 30]$, showing NP-hard solver saturation at $|V| \ge 26$.}
+\label{fig:scalability}
+\end{figure}
+
+While both formulations solve $|V| \le 22$ to optimality within 10.3~s, both hit the 45~s cap at $|V| \ge 26$, illustrating NP-hard combinatorial scaling. Crucially, Table~\ref{tab:scalability} reveals a nuanced formulation trade-off: although Strong Cuts maintain a vastly superior LP gap ($2.46$--$7.00\%$ vs.\ $26.64$--$27.36\%$), adding $|A|\cdot|K|$ explicit cuts inflates the 30-node model to 14,108 rows. Consequently, each LP node solve is heavier, allowing Strong Cuts to explore only 2 B\&B nodes within 45~s (incumbent 64,078.38) compared to 79 nodes for Weak Big-$M$ (incumbent 61,105.83 with HiGHS probing). This empirically motivates lazy/cutting-plane separation of \eqref{eq:strong_cut} rather than static upfront addition on very large graphs \cite{chouman2017commodity}.
+
+\subsection{Hub and Corridor Capacity Shocks (What-If Analysis)}
+Table~\ref{tab:shocks} and Fig.~\ref{fig:regimes}(b) evaluate how the network reorganizes under progressive capacity degradation at central hub \texttt{H2}, peripheral hub \texttt{H1}, and the \texttt{H1-H2} trunk corridor.
+
+\begin{table*}[t]
+\centering
+\caption{System Reconfiguration and Post-Optimal Dual Metrics Under Hub and Corridor Capacity Shocks}
+\label{tab:shocks}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Shock Scenario & Objective & Cost $\Delta$ & Active Arcs & New / Closed & Hub Share (\%) & Bind.\ Pax / Wt & Degen. & Max $\pi^{\text{pax}}$ / $\pi^{\text{kg}}$ \\
+\midrule
+Baseline (100\% Cap) & 31,606.76 & 0.00\% & 29 & 0 / 0 & 62.79 & 1 / 0 & 0 & 20.59 / 0.00 \\
+\texttt{H2} Shock ($-25\%$) & 32,431.67 & $+2.61\%$ & 32 & 10 / 7 & 55.16 & 1 / 0 & 0 & 2.34 / 0.00 \\
+\texttt{H2} Shock ($-50\%$)$^*$ & 34,476.29 & $+9.08\%$ & 35 & 9 / 3 & 48.98 & 4 / 2 & 0 & 14.21 / 3.41 \\
+\texttt{H2} Shock ($-75\%$) & 35,692.29 & $+12.93\%$ & 32 & 17 / 14 & 46.86 & 1 / 2 & 1 & 49.15 / 0.62 \\
+\texttt{H2} Shutdown ($0\%$) & 35,692.29 & $+12.93\%$ & 32 & 17 / 14 & 46.86 & 1 / 2 & 1 & 49.15 / 0.62 \\
+\texttt{H1} Shock ($-50\%$) & 31,673.50 & $+0.21\%$ & 29 & 3 / 3 & 62.79 & 1 / 2 & 0 & 20.59 / 1.18 \\
+\texttt{H1} Shutdown ($0\%$) & 31,881.38 & $+0.87\%$ & 28 & 1 / 2 & 62.79 & 1 / 1 & 0 & 20.59 / 1.01 \\
+\texttt{H1-H2} Trunk Outage & 31,606.76 & $0.00\%$ & 29 & 0 / 0 & 62.79 & 1 / 0 & 0 & 20.59 / 0.00 \\
+\bottomrule
+\multicolumn{9}{l}{\footnotesize $^*$25~s sensitivity cap reached; unconstrained optimal at $-50\%$ found in 67.2~s was 34,343.97 ($+8.66\%$, 34 active arcs).}
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig1_network_regimes.pdf}
+\caption{Optimal network topologies and passenger flows across strategic regimes: (a) Baseline ($\alpha=1.0$), (b) Central hub \texttt{H2} shutdown (0\% capacity) forcing direct \texttt{H1-H3} trunk and regional bypass activation, and (c) High fixed-cost consolidation ($\alpha=3.0$) pruning the network down to 27 minimal corridors.}
+\label{fig:regimes}
+\end{figure*}
+
+The shock results expose sharp \emph{hub centrality asymmetry}:
+\begin{itemize}
+    \item \textbf{Central Hub \texttt{H2} Criticality:} Degrading \texttt{H2} triggers progressive cost escalation ($+2.61\%$ at $-25\%$, $+9.08\%$ at $-50\%$, and $+12.93\%$ at $-75\%$ and $0\%$). At $-75\%$, the optimizer already abandons \texttt{H2} completely ($y=0$ on \texttt{H2} links), opening 17 bypass arcs (including \texttt{H1->H3\_TRK}, \texttt{H3->R5\_TRK}, and \texttt{P5->P9\_EXP}) and lowering hub-routed share from 62.79\% to 46.86\%.
+    \item \textbf{Peripheral Hub \texttt{H1} Resilience:} Completely shutting down \texttt{H1} increases total cost by only $+0.87\%$ (31,881.38), requiring just one new bypass link (\texttt{H2->R2\_EXP}) because \texttt{H2} absorbs western feeder traffic. Similarly, knocking out \texttt{H1-H2\_TRK} has $0.00\%$ impact because baseline flows already bypass that specific corridor.
+\end{itemize}
+
+\subsection{Fixed-Cost Sensitivity and Consolidation Regime Shift}
+Fig.~\ref{fig:cost_shift} plots system behavior across fixed-cost multipliers $\alpha \in [0.10, 4.00]$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig2_fixed_cost_regime_shift.pdf}
+\caption{Fixed-cost sensitivity sweep across $\alpha \in [0.10, 4.00]$: (a) concave total cost growth and monotone pruning of active arcs ($34 \to 27$), and (b) consolidation metrics showing mean vehicle load factor climbing from 36.15\% to 66.65\%.}
+\label{fig:cost_shift}
+\end{figure}
+
+As predicted by parametric MILP theory, optimal cost $Z^*(\alpha)$ is concave and monotonically increasing, while active services steadily contract from 34 arcs ($\alpha=0.10$) to 27 arcs ($\alpha \ge 2.50$). At ultra-low setup costs ($\alpha=0.10$), fixed charges represent only 11.97\% of total expenditure; consequently, the model opens 22 \texttt{TRK} arcs purely to exploit their lower variable cost, yielding a low 36.15\% mean load factor. As $\alpha$ rises toward $2.50$--$4.00$, fixed costs dominate (reaching 68.62\% of total cost), forcing the model to prune redundant spokes, raise average hops per passenger from $2.020$ to $2.213$, and elevate mean vehicle passenger utilization from $36.15\%$ to $66.65\%$ (+30.5 percentage points).
+
+\subsection{Dual Bottleneck Switching and Shadow Prices}
+Fig.~\ref{fig:shocks_duals} and Table~\ref{tab:duals} examine how baggage/cargo weight growth ($\gamma \in [0.60, 1.60]$) and demand growth ($\delta \in [0.70, 1.45]$) alter binding constraints and fixed-$y^*$ dual shadow prices.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig3_capacity_shocks_and_duals.pdf}
+\caption{(a) Asymmetric hub disruption cost penalties. (b) Dual bottleneck transition under baggage weight growth $\gamma$: binding constraints shift from passenger seating ($\gamma \le 1.00$) exclusively to payload weight ($\gamma \ge 1.15$).}
+\label{fig:shocks_duals}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Selected Binding Arcs and Post-Optimal LP Shadow Prices}
+\label{tab:duals}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Regime & Arc ID & Pax / Cap & Wt / Cap (kg) & $\pi^{\text{pax}}$ & $\pi^{\text{kg}}$ \\
+\midrule
+Baseline & \texttt{H2->P5\_EXP} & 55.0 / 55.0 & 1012.5 / 1150 & 20.59 & 0.00 \\
+\texttt{H2} $-50\%$ & \texttt{R1->H2\_TRK} & 95.0 / 95.0 & 2139.5 / 2375 & 14.21 & 0.00 \\
+\texttt{H2} $-50\%$ & \texttt{R4->H2\_TRK} & 95.0 / 95.0 & 1969.5 / 2375 & 10.51 & 0.00 \\
+\texttt{H2} $-50\%$ & \texttt{H2->P9\_EXP} & 27.1 / 27.5 & 575.0 / 575 & 0.00 & 3.41 \\
+Heavy Wt & \texttt{H2->R6\_TRK} & 155.5 / 190 & 4750.0 / 4750 & 0.00 & 0.51 \\
+Heavy Wt & \texttt{R5->R1\_EXP} & 31.7 / 55.0 & 1150.0 / 1150 & 0.00 & 1.07 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two operational insights stand out. First, at $\gamma \le 1.00$, only passenger seating limits bind (e.g., \texttt{H2->P5\_EXP} with $\pi^{\text{pax}} = 20.59$). Once $\gamma \ge 1.15$, passenger constraints cease to bind entirely and weight limits dominate (3 to 6 binding arcs, $\pi^{\text{kg}}$ rising up to $1.93$/kg at $\gamma=1.60$). Notably, under Heavy Baggage ($\gamma=1.45$), \texttt{H2->R6\_TRK} carries only 155.5 of 190 seats (81.8\% seat occupancy) yet saturates its 4,750~kg payload limit ($\pi^{\text{kg}} = 0.51$/kg), proving that single-capacity passenger models systematically overestimate usable corridor capacity. Second, under severe capacity stress (\texttt{H2} shutdown and $\delta=1.45$ demand), dual-degenerate binding arcs appear ($\pi = 0$ despite zero slack), indicating alternative optimal flow decompositions on parallel routes.
+
+\section{Conclusion and Limitations}
+
+This study formulated, solved, and critically evaluated a Multi-Commodity Capacitated Fixed-Charge Network Flow model for strategic intermodal scheduling. Adding binary dispatch variables and dual capacity constraints captures real-world service consolidation and mode choice far better than classical LP minimum-cost flow or greedy routing heuristics, yielding 18.5\%--31.3\% cost reductions on the 18-node network. Disaggregated strong linking cuts proved essential for tightening the root LP relaxation (from 24.42\% down to 0.22\% gap), while post-optimal fixed-$y^*$ dual analysis revealed asymmetric hub vulnerability and sharp transitions between passenger- and weight-constrained bottlenecks.
+
+\subsection{Limitations and Future Work}
+Several modeling assumptions merit critical reflection:
+\begin{enumerate}
+    \item \textbf{NP-Hard Scalability Ceiling:} Static inclusion of $|A|\cdot|K|$ strong linking cuts saturates single-threaded B\&B around $|V| \ge 26$. Larger metropolitan networks require dynamic cut-set separation \cite{chouman2017commodity}, Benders decomposition, or MIP-based matheuristics \cite{hewitt2010combining}.
+    \item \textbf{Deterministic Demand:} Forecasted O--D demands $d_k$ are treated as fixed. Incorporating demand uncertainty via two-stage stochastic programming or robust optimization would better hedge fixed network commitments against demand surges.
+    \item \textbf{Static Binary Frequencies:} Each arc allows at most a single $0/1$ activation rather than integer departure frequencies $z_a \in \mathbb{Z}_{\ge 0}$ or time-expanded departure windows, which represents a natural next step for tactical timetable generation.
+\end{enumerate}
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
